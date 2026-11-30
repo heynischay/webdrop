@@ -4,7 +4,7 @@ Anonymous, self-destructing file, photo, and text sharing. No accounts, no apps,
 
 Drop something on one device, scan the QR code on another, and it opens. Everything expires automatically.
 
-**Live demo:** Soon **
+**Live demo:** `Soon` 
 
 ---
 
