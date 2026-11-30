@@ -1,159 +1,179 @@
-# Turborepo starter
+# Webdrop
 
-This Turborepo starter is maintained by the Turborepo core team.
+Anonymous, self-destructing file, photo, and text sharing. No accounts, no apps, no quality loss.
 
-## Using this example
+Drop something on one device, scan the QR code on another, and it opens. Everything expires automatically.
 
-Run the following command:
+**Live demo:** `Soon` 
 
-```sh
-npx create-turbo@latest
+---
+
+## Features
+
+- **No signup:** create a drop and get a link instantly
+- **Text, files, and photos:** share any of them in one drop
+- **QR code for every link:** generated in the browser, handy for phone-to-laptop transfers
+- **Original quality:** files and photos are stored and served byte-for-byte, with no recompression
+- **Auto-expiry:** 1 hour, 24 hours, or 7 days
+- **Burn after read:** optional one-time links
+- **Photo galleries:** multi-photo drops with thumbnails, a full-screen viewer, and download-all as zip
+- **Optional password** on a drop
+- **Delete link:** the uploader gets a secret URL to delete a drop early
+- **Abuse protection:** per-IP rate limiting, size caps, and a report button
+
+## How it works
+
+```
+Browser ──HTTPS──► Nginx ──► Express API ──► Redis   (drop metadata, TTLs, rate limits)
+                                 │
+                                 └──────────► Disk volume (original files + thumbnails)
 ```
 
-## What's inside?
+1. The browser sends text or files to `POST /api/drops` (streamed, never fully buffered in memory).
+2. The API generates an unguessable ID, writes the file bytes to disk, and stores metadata in Redis with a TTL.
+3. The browser shows the link and a QR code.
+4. Whoever opens `/d/<id>` sees the drop until it expires or is burned.
+5. A cleanup job removes expired files from disk.
 
-This Turborepo includes the following packages/apps:
+## Tech stack
 
-### Apps and Packages
+| Layer | Tech |
+|---|---|
+| Frontend | Next.js, TypeScript, `qrcode` |
+| API | Node.js, Express, TypeScript, `busboy`, `nanoid` |
+| Data | Redis (metadata, expiry, rate limiting) |
+| Files | Docker volume on disk (S3-compatible storage is a possible later upgrade) |
+| Images | `sharp` (thumbnails only, originals are never modified) |
+| Zip | `archiver` |
+| Infra | Docker Compose, Nginx, Let's Encrypt, EC2 |
+| CI/CD | GitHub Actions |
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `@next/eslint-plugin-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+## Project structure
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo build
+```
+webdrop/
+├── apps/
+│   ├── web/              # Next.js frontend
+│   └── api/              # Express API + cleanup job
+├── nginx/                # Nginx config
+├── docker-compose.yml
+├── .github/workflows/    # CI/CD pipeline
+└── README.md
 ```
 
-Without global `turbo`, use your package manager:
+## Getting started
 
-```sh
-cd my-turborepo
-npx turbo build
-pnpm exec turbo build
-pnpm exec turbo build
+### Prerequisites
+
+- Node.js 20+
+- Docker and Docker Compose
+
+### Run locally
+
+```bash
+git clone https://github.com/<your-username>/webdrop.git
+cd webdrop
+cp .env.example .env
+docker compose up --build
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+- Web: http://localhost:3000
+- API: http://localhost:4000
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+### Environment variables
 
-```sh
-turbo build --filter=docs
+| Variable | Description | Example |
+|---|---|---|
+| `PORT` | API port | `4000` |
+| `REDIS_URL` | Redis connection string | `redis://redis:6379` |
+| `DATA_DIR` | Where files are stored | `/data/drops` |
+| `PUBLIC_URL` | Public base URL, used for links | `http://localhost:3000` |
+| `MAX_FILE_SIZE_MB` | Per-file upload limit | `25` |
+| `MAX_DROP_SIZE_MB` | Total size limit per drop | `200` |
+| `RATE_LIMIT_PER_HOUR` | Drops allowed per IP per hour | `20` |
+| `CLEANUP_INTERVAL_MIN` | How often the cleanup job runs | `5` |
+
+## API
+
+| Method | Route | Description |
+|---|---|---|
+| `POST` | `/api/drops` | Create a drop (text or multipart files) |
+| `GET` | `/api/drops/:id` | Get drop metadata |
+| `GET` | `/api/drops/:id/files/:n` | Download the original file |
+| `GET` | `/api/drops/:id/thumbs/:n` | Get a thumbnail |
+| `GET` | `/api/drops/:id/zip` | Download all files as a zip |
+| `DELETE` | `/api/drops/:id?token=...` | Delete a drop early |
+| `POST` | `/api/drops/:id/report` | Report a drop |
+
+### Example
+
+```bash
+curl -X POST http://localhost:4000/api/drops \
+  -F "expiresIn=24h" \
+  -F "burnAfterRead=false" \
+  -F "files=@photo.jpg"
 ```
 
-Without global `turbo`:
+## Data model
 
-```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+**Redis**
+
+| Key | Type | Purpose |
+|---|---|---|
+| `drop:{id}` | hash (with TTL) | type, expiry, burn flag, password hash, delete-token hash, view count, file list |
+| `drops:expiry` | sorted set | expiry times, used by the cleanup job |
+| `rate:{ip}:{window}` | counter | per-IP rate limiting |
+| `report:{id}` | counter | abuse reports |
+
+**Disk**
+
+```
+/data/drops/<id>/original/<filename>
+/data/drops/<id>/thumbs/<n>.webp
 ```
 
-### Develop
+## Design decisions
 
-To develop all apps and packages, run the following command:
+- **Originals are never re-encoded.** Thumbnails are separate files, and downloads always serve the uploaded bytes.
+- **Streaming everywhere.** Uploads and downloads are streamed to keep memory flat with large files.
+- **Atomic burn-after-read.** Uses an atomic Redis operation so two simultaneous viewers cannot both read a one-time drop.
+- **Cleanup does not rely only on Redis expiry events.** A periodic sweep over the expiry index is the safety net that deletes files from disk.
+- **Anonymous by design.** Rate limits, size caps, short default expiry, and a report button reduce abuse.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+## Deployment
 
-```sh
-cd my-turborepo
-turbo dev
-```
+1. Provision an EC2 instance (2 GB RAM or more recommended) with Docker installed.
+2. Point your domain or subdomain at the instance.
+3. Set up HTTPS with Let's Encrypt in the Nginx container.
+4. Make sure Nginx allows large uploads:
 
-Without global `turbo`, use your package manager:
+   ```nginx
+   client_max_body_size 250m;
+   proxy_request_buffering off;
+   ```
 
-```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
-```
+5. Mount a persistent volume for `/data` and `docker compose up -d`.
+6. CI/CD: pushing to `main` runs lint and tests, builds images, and deploys over SSH.
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+## Roadmap
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+- [ ] Text drops with expiry and burn-after-read
+- [ ] File upload and download
+- [ ] QR codes and copy-link UX
+- [ ] Multi-photo galleries and thumbnails
+- [ ] Rate limiting, report button, optional password
+- [ ] Cleanup job
+- [ ] CI/CD and production deployment
+- [ ] Resumable uploads (tus)
+- [ ] Optional client-side encryption for text
+- [ ] S3-compatible storage
 
-```sh
-turbo dev --filter=web
-```
+## Known limitations
 
-Without global `turbo`:
+- Drops are temporary by design; this is not long-term storage.
+- HEIC photos may not preview in every browser, but they download unchanged.
+- Local disk storage means a single-server setup for now.
 
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
+## License
 
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+MIT _(or your choice)_
