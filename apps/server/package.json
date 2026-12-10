@@ -1,0 +1,32 @@
+{
+  "name": "server",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "node dist/server.js",
+    "build": "tsc -b ",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@repo/redis": "workspace:*",
+    "@types/busboy": "^1.5.5",
+    "bcrypt": "^6.0.0",
+    "busboy": "^1.6.0",
+    "chalk": "^6.0.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "nanoid": "^6.0.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "26.4.1",
+    "typescript": "7.0.2"
+  }
+}
