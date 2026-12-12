@@ -1,7 +1,7 @@
 export type Drop = {
   type: "file" | "text";
   expiry: "3600" | "10800" | "86400";
-  content: string;
+  content: string | null;
   password: string | null;
   burnOnRead: boolean;
 };
