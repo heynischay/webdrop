@@ -12,6 +12,7 @@ export const validate = (
     try {
       const data = req[source];
 
+      console.log("body in validatefn", data);
       const result = safeParse(schema, data);
 
       if (result.error) {
@@ -19,7 +20,7 @@ export const validate = (
         //@ts-ignore
         const fieldErrors = readableError.properties;
 
-        console.log(fieldErrors);
+        console.log("readableError", readableError);
 
         return next(
           new appError(httpStatus.BadRequest, "field errors", fieldErrors),
@@ -28,15 +29,15 @@ export const validate = (
 
       switch (source) {
         case "body":
-          req.validatedBody = data;
+          req.validatedBody = result.data;
           break;
 
         case "params":
-          req.validatedParams = data;
+          req.validatedParams = result.data;
           break;
 
         case "query":
-          req.validatedQuery = data;
+          req.validatedQuery = result.data;
           break;
       }
 
