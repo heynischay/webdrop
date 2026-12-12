@@ -22,80 +22,17 @@ export const createDropController = async (
   res: Response<ApiResponse<string>>,
   next: NextFunction,
 ) => {
-  const headers = req.headers["content-type"];
-  let drop;
-  const dropId = nanoid(12);
+  const data = req.validatedBody as createDropBody;
+  let drop: string;
 
-  if (headers?.includes("application/json")) {
-    const data = req.validatedBody as createDropBody;
-
-    drop = await createTextDropService(dropId, data);
-  } else if (headers?.includes("multipart/form-data")) {
-    const bb = busboy({
-      headers: req.headers,
-      limits: { fileSize: 5 * 1024 * 1024, fields: 5, files: 3 },
-    });
-
-    const body: Record<string, string> = {};
-    const fileFields: FileFields[] = [];
-    const jobs: Promise<void>[] = [];
-
-    // creating drop directory in disk
-    await createDropDir(dropId);
-
-    // building request body
-    bb.on("field", (name, val, info) => {
-      body[name] = val;
-      console.log(body);
-    });
-
-    // writing file to disk
-    bb.on("file", async (fieldName, file, info) => {
-      const { encoding, filename, mimeType } = info;
-      const fileId = nanoid(6); // dropId/fileId
-
-      fileFields.push({
-        fileId,
-        fileName: filename ?? "",
-        fileType: mimeType,
-      });
-
-      console.log(
-        `File [${fieldName}]: filename: %j, encoding: %j, mimeType: %j`,
-        filename,
-        encoding,
-        mimeType,
-      );
-
-      const destination = path.join(dropDirPath(dropId), fileId);
-
-      const job = pipeline(file, fs.createWriteStream(destination));
-
-      jobs.push(job);
-    });
-
-    try {
-      await pipeline(req, bb);
-      await Promise.all(jobs);
-
-      // validate body
-
-      // saving file info in redis with expiry
-      drop = await createFileDropService(
-        dropId,
-        body as unknown as Drop,
-        fileFields,
-      );
-    } catch (error) {
-      return next(
-        new appError(
-          httpStatus.BadRequest,
-          "file upload failed please try agian",
-        ),
-      );
-    }
+  if (data.type === "text") {
+    drop = await createTextDropService(data);
   } else {
-    return next(new appError(httpStatus.BadRequest, "unknown headers"));
+    drop = await createFileDropService(
+      req.files.dropId,
+      data,
+      req.files.fileFields,
+    );
   }
 
   return res.json({

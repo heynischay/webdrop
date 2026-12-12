@@ -1,17 +1,35 @@
-import type { Drop } from "../types/body.js";
+import type { Drop, FileFields } from "../types/body.js";
 import bcrypt from "bcrypt";
 import { nanoid } from "nanoid";
 import { redisRepo } from "../repositories/redis.repository.js";
 import { appError } from "../utils/appError.js";
 import { httpStatus } from "../types/enums.js";
 
-export const createDropService = async (drop: Drop) => {
+// text drop service
+export const createTextDropService = async (drop: Drop) => {
   const hashedPass = drop.password ? await bcrypt.hash(drop.password, 8) : null;
   drop.password = hashedPass;
 
   const dropId = nanoid(12);
-
   await redisRepo.setDrop(JSON.stringify(drop), dropId, Number(drop.expiry));
+
+  // return a link to the drop later
+  return dropId;
+};
+
+export const createFileDropService = async (
+  dropId: string,
+  drop: Drop,
+  fields: FileFields[],
+) => {
+  const hashedPass = drop.password ? await bcrypt.hash(drop.password, 8) : null;
+  drop.password = hashedPass;
+
+  const result = { ...drop, ...fields };
+
+  console.log("result", result);
+
+  await redisRepo.setDrop(JSON.stringify(result), dropId, Number(drop.expiry));
 
   // return a link to the drop later
   return dropId;
@@ -19,6 +37,11 @@ export const createDropService = async (drop: Drop) => {
 
 export const readDropService = async (dropId: string) => {
   const drop = await redisRepo.getDrop(dropId);
+
+  // handle file Drop read here
+  // if(drop.type==="file"){
+
+  // }
 
   if (!drop) {
     throw new appError(httpStatus.NotFound, "drop not found");
@@ -51,6 +74,11 @@ export const readLockedDropService = async (
   password: string,
 ) => {
   const drop = await redisRepo.getDrop(dropId);
+
+  // handle locked  file Drop read here
+  // if(drop.type==="file"){
+
+  // }
 
   if (!drop) {
     throw new appError(httpStatus.NotFound, "drop not found");
