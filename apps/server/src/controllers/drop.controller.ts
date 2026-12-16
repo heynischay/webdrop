@@ -1,21 +1,14 @@
 import type { Request, Response, NextFunction } from "express";
-import { passwordSchema, type createDropBody } from "../zod/drop.schema.js";
+import { type createDropBody } from "../zod/drop.schema.js";
 import type { ApiResponse } from "../types/api.js";
-import type { Drop, FileFields } from "../types/body.js";
-import { pipeline } from "stream/promises";
-import busboy from "busboy";
-import fs from "fs";
+import type { Drop, FileDrop } from "../types/body.js";
 import {
   createTextDropService,
   createFileDropService,
   readDropService,
   readLockedDropService,
 } from "../services/drop.service.js";
-import { nanoid } from "nanoid";
-import path from "path";
-import { createDropDir, dropDirPath } from "../filesystem/directory.js";
-import { appError } from "../utils/appError.js";
-import { httpStatus } from "../types/enums.js";
+import { downloadZipFile } from "../filesystem/download.js";
 
 export const createDropController = async (
   req: Request,
@@ -32,6 +25,7 @@ export const createDropController = async (
       req.files.dropId,
       data,
       req.files.fileFields,
+      req.files.totalFiles,
     );
   }
 
@@ -51,7 +45,12 @@ export const readDropController = async (
 
   const drop = await readDropService(dropId);
 
-  console.log(drop);
+  if (drop.type === "file") {
+    await downloadZipFile(dropId, drop as FileDrop, res, next);
+    return;
+  }
+
+  // plain text response
   return res.json({
     success: true,
     message: "drop found",
@@ -68,7 +67,11 @@ export const readLockedDropController = async (
   const data = req.validatedBody as { password: string };
   const drop = await readLockedDropService(dropId, data.password);
 
-  console.log(drop);
+  if (drop.type === "file") {
+    await downloadZipFile(dropId, drop as FileDrop, res, next);
+    return;
+  }
+
   return res.json({
     success: true,
     message: "drop found",
