@@ -1,14 +1,24 @@
 import { z } from "zod";
 
+const nullableContent = z
+  .string()
+  .transform((value) => (value === "null" ? null : value));
+
 export const createDropSchema = z.object({
-  type: z.enum(["file", "plain text", "images"]),
-  expiry: z.enum(["3600", "10800", "86400"]),
-  password: z.union([z.string(), z.null()]),
-  burnOnRead: z.boolean(),
+  type: z.enum(["file", "text"]),
+  content: nullableContent,
+  expiry: z.enum(["3600", "10800", "86400"], {
+    error: "expiry can only be 1h , 3h , or 24 at the moment",
+  }),
+  password: z.string().transform((value) => (value === "null" ? null : value)),
+  burnOnRead: z.string().transform((val) => (val === "false" ? false : true)),
 });
 
 export const passwordSchema = z.object({
-  password: z.union([z.string(), z.null()]),
+  password: z.union([
+    z.string().max(16, "password cannot be more than 16 chars"),
+    z.null(),
+  ]),
 });
 
 export const readDropSchema = z.object({
