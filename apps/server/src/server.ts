@@ -1,8 +1,4 @@
 import express from "express";
-import fs from "fs";
-
-
-
 import type { Express } from "express";
 import dotenv from "dotenv";
 import { errorMiddleware } from "./middlwares/Error.js";
