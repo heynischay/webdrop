@@ -4,7 +4,7 @@
 node_modules
 .pnp
 .pnp.js
-
+**web/
 # Local env files
 .env
 .env.local
@@ -12,7 +12,7 @@ node_modules
 .env.test.local
 .env.production.local
 
-
+*.env
 apps/web
 # Test Files
 **/test-files

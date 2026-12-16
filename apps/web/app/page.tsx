@@ -1,102 +1,108 @@
-import Image, { type ImageProps } from "next/image";
-import { Button } from "@repo/ui/button";
-import styles from "./page.module.css";
+import { AppFooter } from '@/components/AppFooter';
+import { AppHeader } from '@/components/AppHeader';
+import { DropSimulator } from '@/components/DropSimulator';
+import { FeaturesSection } from '@/components/FeaturesSection';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 
-type Props = Omit<ImageProps, "src"> & {
-  srcLight: string;
-  srcDark: string;
-};
-
-const ThemeImage = (props: Props) => {
-  const { srcLight, srcDark, ...rest } = props;
-
+export default function HomePage() {
   return (
-    <>
-      <Image {...rest} src={srcLight} className="imgLight" />
-      <Image {...rest} src={srcDark} className="imgDark" />
-    </>
-  );
-};
+    <div className="min-h-screen flex flex-col bg-dots-dark">
+      <AppHeader />
 
-export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <ThemeImage
-          className={styles.logo}
-          srcLight="turborepo-dark.svg"
-          srcDark="turborepo-light.svg"
-          alt="Turborepo logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol>
-          <li>
-            Get started by editing <code>apps/web/app/page.tsx</code>
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+      <main className="flex-1">
+        {/* Split Two-Column Hero */}
+        <section className="max-w-[1200px] mx-auto px-4 md:px-8 pt-12 pb-16 md:pt-16 md:pb-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-7 flex flex-col items-start gap-6">
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#CABEFF] text-[#31118D] text-[12px] leading-[16px] font-semibold"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>No signup or account required</span>
+              </span>
 
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new/clone?demo-description=Learn+to+implement+a+monorepo+with+a+two+Next.js+sites+that+has+installed+three+local+packages.&demo-image=%2F%2Fimages.ctfassets.net%2Fe5382hct74si%2F4K8ZISWAzJ8X1504ca0zmC%2F0b21a1c6246add355e55816278ef54bc%2FBasic.png&demo-title=Monorepo+with+Turborepo&demo-url=https%3A%2F%2Fexamples-basic-web.vercel.sh%2F&from=templates&project-name=Monorepo+with+Turborepo&repository-name=monorepo-turborepo&repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fturborepo%2Ftree%2Fmain%2Fexamples%2Fbasic&root-directory=apps%2Fdocs&skippable-integrations=1&teamSlug=vercel&utm_source=create-turbo"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            href="https://turborepo.dev/docs?utm_source"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondary}
-          >
-            Read our docs
-          </a>
-        </div>
-        <Button appName="web" className={styles.secondary}>
-          Open alert
-        </Button>
+              <h1 className="font-display text-[32px] leading-[38px] md:text-[54px] md:leading-[60px] tracking-[-0.02em] font-bold text-[#E4E4F0] text-balance">
+                Share files and text through your browser.
+              </h1>
+
+              <p className="text-[16px] leading-[24px] text-[#B4B1C4] max-w-prose text-pretty">
+                WebDrop turns your browser into temporary storage. Drop multiple files, images, or plain text, pick a live time limit, and paste one link into any browser to transfer data instantly.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-4 pt-2">
+                <Link
+                  href="/create"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[6px] bg-[#CABEFF] text-[#31118D] text-[14px] leading-[20px] font-semibold hover:bg-[#5B46B8] hover:text-[#D4CAFF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#CABEFF] transition-colors duration-150 whitespace-nowrap"
+                >
+                  <span>Create a Drop</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </Link>
+
+                <Link
+                  href="/read"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-[6px] bg-[#14151E] border border-[#363447] text-[#E4E4F0] text-[14px] leading-[20px] font-semibold hover:bg-[#232432] hover:border-[#88859A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#CABEFF] transition-colors duration-150 whitespace-nowrap"
+                >
+                  <span>Open a Drop</span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Interactive Drop Packaging & Unpacking Simulator */}
+            <div className="lg:col-span-5">
+              <DropSimulator />
+            </div>
+          </div>
+        </section>
+
+        {/* Features & Specials Bento Grid */}
+        <FeaturesSection />
+
+        {/* 3-Step Flow Strip */}
+        <section className="max-w-[1200px] mx-auto px-4 md:px-8 py-16">
+          <div className="bg-[#191A25] border border-[#363447] rounded-[8px] p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1">
+              <div className="flex flex-col gap-1.5">
+                <span className="font-mono text-[12px] leading-[16px] text-[#CABEFF]">Step 1</span>
+                <h3 className="text-[16px] leading-[22px] font-semibold tracking-[-0.1px] text-[#E4E4F0]">
+                  Add files, images, or text
+                </h3>
+                <p className="text-[14px] leading-[21px] text-[#B4B1C4] text-balance">
+                  Combine multiple files and notes in one drop.
+                </p>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="font-mono text-[12px] leading-[16px] text-[#CABEFF]">Step 2</span>
+                <h3 className="text-[16px] leading-[22px] font-semibold tracking-[-0.1px] text-[#E4E4F0]">
+                  Set limit &amp; security
+                </h3>
+                <p className="text-[14px] leading-[21px] text-[#B4B1C4]">
+                  Pick 1h, 3h, or 24h, plus burn on read or password.
+                </p>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="font-mono text-[12px] leading-[16px] text-[#CABEFF]">Step 3</span>
+                <h3 className="text-[16px] leading-[22px] font-semibold tracking-[-0.1px] text-[#E4E4F0]">
+                  Paste link on any browser
+                </h3>
+                <p className="text-[14px] leading-[21px] text-[#B4B1C4]">
+                  Recipients read text or download files immediately.
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/create"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[6px] bg-[#CABEFF] text-[#31118D] text-[14px] leading-[20px] font-semibold hover:bg-[#5B46B8] hover:text-[#D4CAFF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#CABEFF] transition-colors duration-150 shrink-0 whitespace-nowrap"
+            >
+              <span>Create a Drop Now</span>
+            </Link>
+          </div>
+        </section>
       </main>
-      <footer className={styles.footer}>
-        <a
-          href="https://vercel.com/templates?search=turborepo&utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          href="https://turborepo.dev?utm_source=create-turbo"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to turborepo.dev →
-        </a>
-      </footer>
+
+      <AppFooter />
     </div>
   );
 }
