@@ -14,7 +14,7 @@
   "type": "module",
   "dependencies": {
     "@repo/redis": "workspace:*",
-    "@types/busboy": "^1.5.5",
+    "archiver": "^8.0.0",
     "bcrypt": "^6.0.0",
     "busboy": "^1.6.0",
     "chalk": "^6.0.1",
@@ -24,7 +24,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/archiver": "^8.0.0",
     "@types/bcrypt": "^6.0.0",
+    "@types/busboy": "^1.5.5",
     "@types/express": "^5.0.6",
     "@types/node": "26.4.1",
     "typescript": "7.0.2"
