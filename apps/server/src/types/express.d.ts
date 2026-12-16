@@ -5,6 +5,7 @@ declare namespace Express {
     validatedQuery: unknown;
     files: {
       dropId: string;
+      totalFiles: number;
       fileFields: {
         fileName: string;
         fileType: string;
