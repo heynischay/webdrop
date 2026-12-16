@@ -6,12 +6,13 @@ import {
   dropDirPath,
   delDropDir,
 } from "../filesystem/directory.js";
-import type { FileFields, Drop } from "../types/body.js";
+import type { FileFields } from "../types/body.js";
 import { pipeline } from "stream/promises";
 import fs from "fs";
 import path from "path";
 import { httpStatus } from "../types/enums.js";
 import { appError } from "../utils/appError.js";
+
 export const uploadFile = async (
   req: Request,
   res: Response,
@@ -21,6 +22,7 @@ export const uploadFile = async (
     const headers = req.headers["content-type"];
     const dropId = nanoid(12);
     const truncatedFiles: boolean[] = [];
+    let totalFiles = 0;
     if (headers?.includes("multipart/form-data")) {
       const bb = busboy({
         headers: req.headers,
@@ -44,6 +46,7 @@ export const uploadFile = async (
       bb.on("file", async (fieldName, file, info) => {
         const { encoding, filename, mimeType } = info;
         const fileId = nanoid(6); // dropId/fileId
+        totalFiles += 1;
 
         fileFields.push({
           fileId,
@@ -76,13 +79,14 @@ export const uploadFile = async (
 
       if (truncatedFiles.length > 0) {
         await delDropDir(dropId);
-        throw new appError(413, "payload too large");
+        throw new appError(httpStatus.TooLarge, "payload too large");
       }
 
       // sending file related info to controller
       req.files = {
         dropId,
         fileFields,
+        totalFiles,
       };
       // populating body from multipart fields to pass ahead
       req.body = body;
