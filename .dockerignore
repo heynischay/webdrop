@@ -1,0 +1,42 @@
+
+# Dependencies
+node_modules
+**/node_modules
+
+# Git
+.git
+.gitignore
+
+
+# Test Files
+**/test-files
+
+# drops directory
+**/storage
+
+
+# Build outputs
+**/dist
+**/.next
+**/build
+.turbo
+**/.turbo
+
+# Environment files
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+.vscode
+.idea
+
+# Docker
+Dockerfile*
+docker-compose*

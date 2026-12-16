@@ -1,0 +1,45 @@
+services:
+  redis:
+    image: redis:alpine
+    container_name: webdrop-memory-container
+    
+  
+    volumes:
+      - redis_data:/data
+
+  server:
+    image: webdrop-server
+    container_name: webdrop-server-container
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile.server
+
+    depends_on:
+       - redis
+
+    ports:
+     - "${PORT}:3000"
+
+    env_file: 
+      - backend.env
+
+
+  client:
+    image: webdrop-client
+    container_name: webdrop-client-container
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile.client
+
+    ports:
+      - "${PORT}:3000"
+
+    env_file:
+      - client.env
+
+
+
+
+volumes:
+  redis_data:
+

@@ -1,0 +1,25 @@
+FROM node:20 AS build
+
+WORKDIR /app
+
+COPY package*.json ./
+
+
+RUN pn install
+
+COPY . .
+
+RUN pn turbo build --filter=server
+
+
+FROM node:20-slim AS prod
+
+WORKDIR /app
+
+RUN npm install --omit=dev
+
+COPY --from=build /app/dist ./dist
+
+CMD [ "pn","dist/index.js" ]
+
+
