@@ -21,11 +21,12 @@ export const createFileDropService = async (
   dropId: string,
   drop: Drop,
   fields: FileFields[],
+  totalFiles: number,
 ) => {
   const hashedPass = drop.password ? await bcrypt.hash(drop.password, 8) : null;
   drop.password = hashedPass;
 
-  const result = { ...drop, ...fields };
+  const result = { ...drop, totalFiles, fileFeilds: [...fields] };
 
   console.log("result", result);
 
@@ -37,11 +38,6 @@ export const createFileDropService = async (
 
 export const readDropService = async (dropId: string) => {
   const drop = await redisRepo.getDrop(dropId);
-
-  // handle file Drop read here
-  // if(drop.type==="file"){
-
-  // }
 
   if (!drop) {
     throw new appError(httpStatus.NotFound, "drop not found");
@@ -62,6 +58,7 @@ export const readDropService = async (dropId: string) => {
   // if burn on read
   const value = await redisRepo.getAndDelDrop(dropId);
 
+  // for atomicity
   if (!value) {
     throw new appError(httpStatus.NotFound, "This document has been deleted");
   }
