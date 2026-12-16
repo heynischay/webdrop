@@ -11,3 +11,8 @@ export type FileFields = {
   fileType: string;
   fileId: string;
 };
+
+export type FileDrop = Drop & {
+  totalFiles: number;
+  fileFeilds: FileFields[];
+};
