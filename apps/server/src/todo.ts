@@ -12,11 +12,3 @@
 //     }
 //   });
 // });
-
-/// problem is
-
-// that get route sometimes return a responise and sometimes a file
-// post route for locked drops works same as above
-// we separate them with only respone route for text
-// and file routes diff
-//fdfsdf
