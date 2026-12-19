@@ -3,6 +3,7 @@ import {
   createDropSchema,
   passwordSchema,
   readDropSchema,
+  tokenSchema,
 } from "../zod/drop.schema.js";
 import { asyncWrapper } from "../utils/asyncWrapper.js";
 import { validate } from "../middlwares/Validate.js";
@@ -10,6 +11,7 @@ import {
   createDropController,
   readDropController,
   readLockedDropController,
+  streamZipController,
 } from "../controllers/drop.controller.js";
 import { uploadFile } from "../middlwares/Upload.js";
 const dropRouter: Router = Router();
@@ -37,23 +39,14 @@ dropRouter.post(
   asyncWrapper(readLockedDropController),
 );
 
-// stream the original file drop
-/*
-dropRouter.get(
-  "/drops/:dropId/files/:fileId",
-  validate(readDropSchema, "params"),
-  asyncWrapper(streamFileService),
-);
-*/
-
 // stream all files as zip
-/*
+
 dropRouter.get(
   "/drops/:dropId/zip",
-  validate(readDropSchema,"params"),
-  asyncWrapper(streamZipService),
+  validate(readDropSchema, "params"),
+  validate(tokenSchema, "query"),
+  asyncWrapper(streamZipController),
 );
-*/
 
 // early delete the drop
 

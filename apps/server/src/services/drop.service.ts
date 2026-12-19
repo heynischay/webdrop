@@ -1,12 +1,22 @@
-import type { Drop, FileFields } from "../types/body.js";
+import type {
+  Drop,
+  FileDrop,
+  FileFields,
+  MixedDrop,
+  TextDrop,
+} from "../types/body.js";
 import bcrypt from "bcrypt";
 import { nanoid } from "nanoid";
 import { redisRepo } from "../repositories/redis.repository.js";
 import { appError } from "../utils/appError.js";
 import { httpStatus } from "../types/enums.js";
+import { downloadZipFile } from "../filesystem/download.js";
+import chalk from "chalk";
+import { createServerLink } from "../utils/url.js";
+import { randomBytes } from "node:crypto";
+import { delDropDir } from "../filesystem/directory.js";
 
-// text drop service
-export const createTextDropService = async (drop: Drop) => {
+export const createTextDropService = async (drop: TextDrop) => {
   const hashedPass = drop.password ? await bcrypt.hash(drop.password, 8) : null;
   drop.password = hashedPass;
 
@@ -14,56 +24,70 @@ export const createTextDropService = async (drop: Drop) => {
   await redisRepo.setDrop(JSON.stringify(drop), dropId, Number(drop.expiry));
 
   // return a link to the drop later
-  return dropId;
+  return createServerLink(dropId);
 };
 
 export const createFileDropService = async (
   dropId: string,
-  drop: Drop,
-  fields: FileFields[],
-  totalFiles: number,
+  drop: FileDrop,
+  // fields: FileFields[],
+  // totalFiles: number,
 ) => {
   const hashedPass = drop.password ? await bcrypt.hash(drop.password, 8) : null;
   drop.password = hashedPass;
 
-  const result = { ...drop, totalFiles, fileFeilds: [...fields] };
+  console.log("drop to be saved ", drop);
 
-  console.log("result", result);
+  if (drop.burnOnRead) {
+    await delDropDir(dropId);
+    throw new appError(
+      httpStatus.BadRequest,
+      "burn only supported on text drops for now",
+    );
+  }
 
-  await redisRepo.setDrop(JSON.stringify(result), dropId, Number(drop.expiry));
+  await redisRepo.setDrop(JSON.stringify(drop), dropId, Number(drop.expiry));
 
-  // return a link to the drop later
-  return dropId;
+  // link to find drop
+  return createServerLink(dropId);
 };
 
 export const readDropService = async (dropId: string) => {
   const drop = await redisRepo.getDrop(dropId);
 
   if (!drop) {
-    throw new appError(httpStatus.NotFound, "drop not found");
-  }
-  // redirect user to readDropLocked service
-  if (drop.password) {
-    throw new appError(
-      httpStatus.Conflict,
-      "drop is locked and requires a password",
-    );
+    throw new appError(httpStatus.NotFound, "drop not found or expired");
   }
 
-  // if drop can be viewd more than once
+  const { password, ...data } = drop;
+
+  // if drop is locked
+  if (password) {
+    return { locked: true };
+  }
+
   if (!drop.burnOnRead) {
-    return drop;
+    if (drop.type !== "text") {
+      return {
+        ...data,
+        locked: false,
+        downloadLink: createServerLink(dropId, "zip"),
+      };
+    } else {
+      return { ...data, locked: false };
+    }
   }
 
-  // if burn on read
-  const value = await redisRepo.getAndDelDrop(dropId);
-
+  // last case burn on read :true text :true
   // for atomicity
+
+  const value = (await redisRepo.getAndDelDrop(dropId)) as TextDrop;
+
   if (!value) {
     throw new appError(httpStatus.NotFound, "This document has been deleted");
   }
 
-  return value;
+  return { ...value, locked: false };
 };
 
 export const readLockedDropService = async (
@@ -72,18 +96,15 @@ export const readLockedDropService = async (
 ) => {
   const drop = await redisRepo.getDrop(dropId);
 
-  // handle locked  file Drop read here
-  // if(drop.type==="file"){
-
-  // }
-
+  let fileToken: string | null = null;
   if (!drop) {
-    throw new appError(httpStatus.NotFound, "drop not found");
+    throw new appError(httpStatus.NotFound, "drop not found or expired");
   }
 
-  // redirect user to open drop page
+  // edge case
   if (!drop.password) {
-    throw new appError(httpStatus.BadRequest, "this is an open drop");
+    console.log(chalk.red("open drop reached locked route"));
+    throw new appError(httpStatus.InternalServerError, "something went wrong ");
   }
 
   // checking password to unlock drop
@@ -93,20 +114,59 @@ export const readLockedDropService = async (
     throw new appError(httpStatus.BadRequest, "incorrect password");
   }
 
-  // if drop is locked and not 1 time view
+  // if drop is locked and contains files
   if (!drop.burnOnRead) {
-    return drop;
+    const { password, ...rest } = drop;
+
+    if (drop.type !== "text") {
+      fileToken = nanoid(16); // change this token later
+      redisRepo.setFileToken(dropId, fileToken); // setting temp file token
+      const downloadLink = createServerLink(dropId, "zip", {
+        token: fileToken,
+      });
+
+      return { downloadLink, ...rest };
+    } else {
+      return { ...rest };
+    }
   }
 
-  // if burn on read
-  const value = (await redisRepo.getAndDelDrop(dropId)) as Omit<
-    Drop,
-    "password"
-  >;
+  // if burn on read (text only)
+  const value = (await redisRepo.getAndDelDrop(dropId)) as TextDrop;
 
   if (!value) {
     throw new appError(httpStatus.NotFound, "This document has been deleted");
   }
 
-  return value;
+  // text and burn on read true
+  return { ...value };
+};
+
+//dropId/files/zip
+export const streamZipService = async (
+  dropId: string,
+  token: string | null,
+) => {
+  const fileDrop = (await redisRepo.getDrop(dropId)) as FileDrop | MixedDrop;
+
+  if (!fileDrop) {
+    throw new appError(httpStatus.NotFound, "drop not found or expired");
+  }
+
+  // if fileDrop is not locked return early
+  if (!fileDrop.password) {
+    return fileDrop;
+  }
+
+  if (!token) {
+    throw new appError(httpStatus.BadRequest, "token not found ");
+  }
+
+  const stored = await redisRepo.getFileToken(token);
+
+  if (!stored || stored !== dropId) {
+    throw new appError(httpStatus.Gone, "link is expired or incorrect ");
+  }
+
+  return fileDrop;
 };

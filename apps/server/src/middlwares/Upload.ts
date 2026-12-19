@@ -39,7 +39,7 @@ export const uploadFile = async (
       // building request body
       bb.on("field", (name, val, info) => {
         body[name] = val;
-        console.log(body);
+        console.log("Feilds", body);
       });
 
       // writing file to disk

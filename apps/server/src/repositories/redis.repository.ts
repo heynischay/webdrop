@@ -1,5 +1,6 @@
 import { redis } from "@repo/redis";
 import type { Drop } from "../types/body.js";
+import { extractPassword } from "../utils/extractPassword.js";
 
 type Client = typeof redis;
 
@@ -18,23 +19,34 @@ export class redisRepository {
   async getDrop(dropId: string): Promise<Drop | null> {
     const rawData = await this.client.get(`drop:${dropId}`);
 
-    return rawData ? JSON.parse(rawData) : null;
+    if (rawData) {
+      const data = JSON.parse(rawData);
+      return data;
+    }
+
+    return null;
   }
 
-  async getAndDelDrop(dropId: string): Promise<Drop | null> {
+  async getAndDelDrop(dropId: string): Promise<Omit<Drop, "password"> | null> {
     const rawData = await this.client.getdel(`drop:${dropId}`);
 
     if (rawData) {
-      // returning drop without the password
-      const { password, ...rest } = JSON.parse(rawData);
-      return rest;
+      return extractPassword(rawData);
     }
 
     return null;
   }
 
   getExpiry(dropId: string) {
-    this.client.ttl(`drop:${dropId}`);
+    return this.client.ttl(`drop:${dropId}`);
+  }
+
+  setFileToken(dropId: string, fileToken: string) {
+    return this.client.set(`unlock:${fileToken}`, dropId, "EX", 600);
+  }
+
+  getFileToken(fileToken: string) {
+    return this.client.get(`unlock:${fileToken}`);
   }
 }
 

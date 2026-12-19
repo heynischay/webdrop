@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { ZipArchive } from "archiver";
 import { delDropDir, dropDirPath } from "./directory.js";
-import type { Drop, FileDrop } from "../types/body.js";
+import type { Drop, FileDrop, MixedDrop } from "../types/body.js";
 import type { NextFunction, Response } from "express";
 import { appError } from "../utils/appError.js";
 import { httpStatus } from "../types/enums.js";
@@ -11,7 +11,7 @@ import chalk from "chalk";
 
 export const downloadZipFile = async (
   dropId: string,
-  drop: FileDrop,
+  drop: FileDrop | MixedDrop,
   res: Response,
   next: NextFunction,
 ) => {
@@ -43,10 +43,11 @@ export const downloadZipFile = async (
     await Promise.all([archive.finalize(), streamPipeline]);
 
     // cleanup for deleting files from burned drop
-    if (drop.burnOnRead) {
-      await delDropDir(dropId);
-      chalk.green(`Drop ${dropId} deleted with files`);
-    }
+
+    // if (drop.burnOnRead) {
+    //   await delDropDir(dropId);
+    //   console.log(chalk.green(`Drop ${dropId} deleted with files`));
+    // }
   } catch (error) {
     console.log("Archive Error", error);
 

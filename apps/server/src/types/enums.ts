@@ -7,4 +7,5 @@ export enum httpStatus {
   Conflict = 409,
   Forbidden = 403,
   TooLarge = 413,
+  Gone = 410,
 }
