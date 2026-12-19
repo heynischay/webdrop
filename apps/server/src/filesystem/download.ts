@@ -1,13 +1,12 @@
-import path from "node:path";
 import fs from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { ZipArchive } from "archiver";
-import { delDropDir, dropDirPath } from "./directory.js";
-import type { Drop, FileDrop, MixedDrop } from "../types/body.js";
+import { dropDirPath } from "./directory.js";
+import type { FileDrop, MixedDrop } from "../types/body.js";
 import type { NextFunction, Response } from "express";
 import { appError } from "../utils/appError.js";
 import { httpStatus } from "../types/enums.js";
-import chalk from "chalk";
+import path from "node:path";
 
 export const downloadZipFile = async (
   dropId: string,
@@ -34,11 +33,11 @@ export const downloadZipFile = async (
     // pipeline started before finalize
     const streamPipeline = pipeline(archive, res);
 
-    console.log(drop);
-
-    // zipping the nested dir
-
-    archive.directory(source, false);
+    // restoring original fileNames to the zipfile
+    drop.fileFields.forEach((file) => {
+      const filePath = path.join(source, file.fileId);
+      archive.file(filePath, { name: file.fileName });
+    });
 
     await Promise.all([archive.finalize(), streamPipeline]);
 
