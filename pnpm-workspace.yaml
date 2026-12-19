@@ -2,7 +2,6 @@ packages:
   - "apps/*"
   - "packages/*"
 allowBuilds:
-  '@google/genai': set this to true or false
   '@tailwindcss/oxide': false
   bcrypt: false
   protobufjs: false
