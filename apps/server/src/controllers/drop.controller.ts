@@ -1,12 +1,13 @@
 import type { Request, Response, NextFunction } from "express";
 import { type createDropBody } from "../zod/drop.schema.js";
 import type { ApiResponse } from "../types/api.js";
-import type { Drop, FileDrop } from "../types/body.js";
+import type { Drop, FileDrop, TextDrop } from "../types/body.js";
 import {
   createTextDropService,
   createFileDropService,
   readDropService,
   readLockedDropService,
+  streamZipService,
 } from "../services/drop.service.js";
 import { downloadZipFile } from "../filesystem/download.js";
 
@@ -19,14 +20,13 @@ export const createDropController = async (
   let drop: string;
 
   if (data.type === "text") {
-    drop = await createTextDropService(data);
+    drop = await createTextDropService(data as TextDrop);
   } else {
-    drop = await createFileDropService(
-      req.files.dropId,
-      data,
-      req.files.fileFields,
-      req.files.totalFiles,
-    );
+    drop = await createFileDropService(req.files.dropId, {
+      ...data,
+      fileFields: req.files.fileFields,
+      totalFiles: req.files.totalFiles,
+    } as FileDrop);
   }
 
   return res.json({
@@ -38,17 +38,12 @@ export const createDropController = async (
 
 export const readDropController = async (
   req: Request,
-  res: Response<ApiResponse<Drop>>,
+  res: Response<ApiResponse<Drop | { locked: boolean }>>,
   next: NextFunction,
 ) => {
-  const dropId = req.params.dropId as string;
+  const { dropId } = req.validatedParams as { dropId: string };
 
   const drop = await readDropService(dropId);
-
-  if (drop.type === "file") {
-    await downloadZipFile(dropId, drop as FileDrop, res, next);
-    return;
-  }
 
   // plain text response
   return res.json({
@@ -63,18 +58,30 @@ export const readLockedDropController = async (
   res: Response<ApiResponse<Omit<Drop, "password">>>,
   next: NextFunction,
 ) => {
-  const dropId = req.params.dropId as string;
-  const data = req.validatedBody as { password: string };
-  const drop = await readLockedDropService(dropId, data.password);
+  const { dropId } = req.validatedParams as { dropId: string };
 
-  if (drop.type === "file") {
-    await downloadZipFile(dropId, drop as FileDrop, res, next);
-    return;
-  }
+  const { password } = req.validatedBody as { password: string };
+  const drop = await readLockedDropService(dropId, password);
 
   return res.json({
     success: true,
     message: "drop found",
     data: drop,
   });
+};
+
+export const streamZipController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  const { dropId } = req.validatedParams as { dropId: string };
+  const query = req.validatedQuery as { token?: string };
+  const token = query.token ?? null;
+
+  const drop = await streamZipService(dropId, token);
+
+  // stream files to client
+  await downloadZipFile(dropId, drop, res, next);
+  return;
 };
